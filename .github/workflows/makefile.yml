@@ -41,9 +41,11 @@ jobs:
           CONFIG_TARGET_ath79=y
           CONFIG_TARGET_ath79_tiny=y
           CONFIG_TARGET_ath79_tiny_DEVICE_tplink_tl-wr703n-v1=y
+          # CONFIG_TARGET_ALL_PROFILES is not set
+          # CONFIG_TARGET_MULTI_PROFILE is not set
           EOF
           make defconfig
-
+          
       - name: Download source packages
         run: |
           cd openwrt
