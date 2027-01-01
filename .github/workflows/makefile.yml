@@ -35,8 +35,8 @@ jobs:
       - name: Apply WR703N 16M config and patches
         run: |
           cd openwrt
-          cp ../wr703n-backup/ar9331_tplink_tl-wr703n_tl-mr10u.dtsi target/linux/ath79/dts/
-          cp ../wr703n-backup/tiny-tp-link.mk target/linux/ath79/image/
+          cp ../ar9331_tplink_tl-wr703n_tl-mr10u.dtsi target/linux/ath79/dts/
+          cp ../tiny-tp-link.mk target/linux/ath79/image/
           cat << 'EOF' > .config
           CONFIG_TARGET_ath79=y
           CONFIG_TARGET_ath79_tiny=y
