@@ -32,33 +32,61 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Apply WR703N 16M config and patches
+      - name: Diagnostic check (files & config)
         run: |
           cd openwrt
-          cp ../ar9331_tplink_tl-wr703n_tl-mr10u.dtsi target/linux/ath79/dts/
-          cp ../tiny-tp-link.mk target/linux/ath79/image/
-          cat << 'EOF' > .config
-          CONFIG_TARGET_ath79=y
-          CONFIG_TARGET_ath79_tiny=y
-          CONFIG_TARGET_ath79_tiny_DEVICE_tplink_tl-wr703n=y
-          # CONFIG_TARGET_ALL_PROFILES is not set
-          # CONFIG_TARGET_MULTI_PROFILE is not set
-          EOF
+          echo "=== 1. diff dtsi (yours vs X-WRT) ==="
+          diff -u ../ar9331_tplink_tl-wr703n_tl-mr10u.dtsi target/linux/ath79/dts/ar9331_tplink_tl-wr703n_tl-mr10u.dtsi || true
+          echo "=== 2. diff tiny-tp-link.mk (yours vs X-WRT) ==="
+          diff -u ../tiny-tp-link.mk target/linux/ath79/image/tiny-tp-link.mk || true
+          echo "=== 3. X-WRT rom configs ==="
+          ls -la feeds/x/rom/lede/ || true
+          echo "=== 4. Test bare defconfig ==="
+          printf '%s\n' \
+            'CONFIG_TARGET_ath79=y' \
+            'CONFIG_TARGET_ath79_tiny=y' \
+            'CONFIG_TARGET_ath79_tiny_DEVICE_tplink_tl-wr703n=y' \
+            '# CONFIG_TARGET_ALL_PROFILES is not set' \
+            '# CONFIG_TARGET_MULTI_PROFILE is not set' > .config
           make defconfig
-          grep -E "TARGET_ath79_tiny_DEVICE|MULTI_PROFILE" .config
-          
+          echo "--- Bare selected device ---"
+          grep -E "TARGET_ath79_tiny_DEVICE|MULTI_PROFILE|ALL_PROFILES" .config || true
+          echo "--- Bare luci / x-wrt packages (=y) ---"
+          grep "^CONFIG_PACKAGE_.*=y" .config | grep -E "luci|natcap|natflow|x-wrt" || true
+          echo "=== 5. Test X-WRT official ath79-generic-nosymbol ==="
+          if [ -f feeds/x/rom/lede/config.ath79-generic-nosymbol ]; then
+            cp feeds/x/rom/lede/config.ath79-generic-nosymbol .config
+            sed -i '/^CONFIG_TARGET_ath79/d;/^CONFIG_TARGET_DEVICE_/d;/^CONFIG_TARGET_MULTI_PROFILE/d;/^CONFIG_TARGET_ALL_PROFILES/d;/^CONFIG_TARGET_PER_DEVICE_ROOTFS/d' .config
+            printf '%s\n' \
+              'CONFIG_TARGET_ath79=y' \
+              'CONFIG_TARGET_ath79_tiny=y' \
+              'CONFIG_TARGET_ath79_tiny_DEVICE_tplink_tl-wr703n=y' \
+              '# CONFIG_TARGET_ALL_PROFILES is not set' \
+              '# CONFIG_TARGET_MULTI_PROFILE is not set' >> .config
+            make defconfig
+            echo "--- Official template selected device ---"
+            grep -E "TARGET_ath79_tiny_DEVICE|MULTI_PROFILE|ALL_PROFILES" .config || true
+            echo "--- Official template package count (=y) ---"
+            grep -c "^CONFIG_PACKAGE_.*=y" .config || true
+            echo "--- Official template key packages (=y) ---"
+            grep "^CONFIG_PACKAGE_.*=y" .config | grep -E "luci|natcap|natflow|mwan|ddns|upnp|samba|ksmbd|aria|wireguard|openvpn|shadowsocks|v2ray|xray|passwall|bypass|adguard" || true
+          fi
+
       - name: Download source packages
+        if: false
         run: |
           cd openwrt
           make download -j$(nproc)
           find dl -size -1024c -exec ls -l {} \;
 
       - name: Compile firmware
+        if: false
         run: |
           cd openwrt
           make -j$(nproc) || make -j1 V=s
 
       - name: Release firmware
+        if: false
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v23.10-${{ github.run_number }}
